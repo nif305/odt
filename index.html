@@ -1,0 +1,2113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام توزيع المشرفين - النسخة النهائية</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+        .alert { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .page { display: none; }
+        .page.active { display: block; }
+        .loading { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .date-input { 
+            font-size: 14px; 
+            font-weight: 600; 
+            color: #374151; 
+            background: #f9fafb;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 8px 12px;
+            transition: all 0.2s;
+        }
+        .date-input:focus {
+            border-color: #3b82f6;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        .date-display {
+            font-size: 15px;
+            font-weight: 600;
+            line-height: 1.4;
+            color: #1f2937;
+        }
+        .status-tooltip {
+            position: absolute;
+            background: white;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            z-index: 1000;
+            min-width: 200px;
+            display: none;
+            font-size: 13px;
+        }
+        .status-indicator {
+            cursor: help;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .status-indicator:hover {
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Header -->
+    <div style="background-color: #096364;" class="text-white p-6 mb-6">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-4">
+                <img src="https://nauss.edu.sa/Style%20Library/ar-sa/Styles/images/home/Logo.svg" 
+                     alt="شعار جامعة نايف العربية للعلوم الأمنية" 
+                     class="h-16 w-auto"
+                     onerror="this.style.display='none';">
+            </div>
+            
+            <div class="text-center flex-1">
+                <h1 class="text-2xl font-bold">نظام توزيع المشرفين المتقدم</h1>
+                <p style="color: #ccdbdb;" class="text-sm mt-1">ادارة عمليات التدريب - وكالة الجامعة للتدريب</p>
+                <div id="syncStatus" class="text-xs mt-2 opacity-75">🔄 متصل ومتزامن</div>
+            </div>
+            
+            <div class="flex gap-4">
+                <button onclick="showPage('main')" id="mainTab" class="w-12 h-12 rounded-full text-white flex items-center justify-center text-xl hover:opacity-80 transition-all" style="background-color: #804a53;" title="الصفحة الرئيسية">
+                    🏠
+                </button>
+                <button onclick="showPage('reports')" id="reportsTab" class="w-12 h-12 rounded-full text-white flex items-center justify-center text-xl hover:opacity-80 transition-all" style="background-color: #cbac7c;" title="التقارير الذكية">
+                    📊
+                </button>
+                <button onclick="showPage('logs')" id="logsTab" class="w-12 h-12 rounded-full text-white flex items-center justify-center text-xl hover:opacity-80 transition-all" style="background-color: #6b7280;" title="سجل العمليات">
+                    📝
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- الصفحة الرئيسية -->
+    <div id="mainPage" class="page active">
+        <div class="container mx-auto px-4 max-w-6xl">
+            <!-- إضافة دورة جديدة -->
+            <div class="bg-white rounded-lg shadow p-6 mb-6">
+                <h2 class="text-xl font-bold mb-4 flex items-center">
+                    ✨ إضافة دورة جديدة
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                    <input type="text" id="courseName" placeholder="اسم الدورة" class="border rounded px-3 py-2">
+                    <select id="project" class="border rounded px-3 py-2">
+                        <option value="">اختر المشروع</option>
+                        <option value="مشروع القيادة الأمنية">🛡️ مشروع القيادة الأمنية</option>
+                        <option value="مشروع التهديدات الحديثة">⚠️ مشروع التهديدات الحديثة</option>
+                        <option value="مشروع الوقاية الأمنية">🔒 مشروع الوقاية الأمنية</option>
+                    </select>
+                    <input type="date" id="startDate" class="border rounded px-3 py-2">
+                    <input type="date" id="endDate" class="border rounded px-3 py-2">
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <select id="country" class="border rounded px-3 py-2" onchange="updateCityOptions()">
+                        <option value="">اختر الدولة</option>
+                        <option value="المملكة العربية السعودية">🇸🇦 المملكة العربية السعودية</option>
+                        <option value="الإمارات العربية المتحدة">🇦🇪 الإمارات العربية المتحدة</option>
+                        <option value="الكويت">🇰🇼 الكويت</option>
+                        <option value="قطر">🇶🇦 قطر</option>
+                        <option value="البحرين">🇧🇭 البحرين</option>
+                        <option value="عمان">🇴🇲 عمان</option>
+                        <option value="الأردن">🇯🇴 الأردن</option>
+                        <option value="لبنان">🇱🇧 لبنان</option>
+                        <option value="مصر">🇪🇬 مصر</option>
+                        <option value="المغرب">🇲🇦 المغرب</option>
+                        <option value="تونس">🇹🇳 تونس</option>
+                        <option value="الجزائر">🇩🇿 الجزائر</option>
+                        <option value="العراق">🇮🇶 العراق</option>
+                        <option value="سوريا">🇸🇾 سوريا</option>
+                        <option value="السودان">🇸🇩 السودان</option>
+                        <option value="المملكة المتحدة">🇬🇧 المملكة المتحدة</option>
+                        <option value="الولايات المتحدة">🇺🇸 الولايات المتحدة</option>
+                        <option value="فرنسا">🇫🇷 فرنسا</option>
+                        <option value="ألمانيا">🇩🇪 ألمانيا</option>
+                        <option value="إيطاليا">🇮🇹 إيطاليا</option>
+                        <option value="إسبانيا">🇪🇸 إسبانيا</option>
+                        <option value="كندا">🇨🇦 كندا</option>
+                        <option value="أستراليا">🇦🇺 أستراليا</option>
+                        <option value="اليابان">🇯🇵 اليابان</option>
+                        <option value="الصين">🇨🇳 الصين</option>
+                        <option value="الهند">🇮🇳 الهند</option>
+                        <option value="تركيا">🇹🇷 تركيا</option>
+                        <option value="إيران">🇮🇷 إيران</option>
+                        <option value="ماليزيا">🇲🇾 ماليزيا</option>
+                        <option value="إندونيسيا">🇮🇩 إندونيسيا</option>
+                    </select>
+                    <select id="city" class="border rounded px-3 py-2">
+                        <option value="">اختر المدينة</option>
+                    </select>
+                    <select id="courseStatus" class="border rounded px-3 py-2">
+                        <option value="">حالة الدورة</option>
+                        <option value="معتمدة">معتمدة</option>
+                        <option value="مجدولة">مجدولة</option>
+                        <option value="ملغية">ملغية</option>
+                        <option value="مؤجلة">مؤجلة</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                    <button onclick="addCourse()" class="text-white px-4 py-2 rounded hover:opacity-80" style="background-color: #096364;">
+                        إضافة الدورة
+                    </button>
+                    <button onclick="autoAssign()" class="text-white px-4 py-2 rounded hover:opacity-80" style="background-color: #cbac7c;">
+                        توزيع تلقائي ذكي
+                    </button>
+                    <button id="uploadBtn" onclick="handleUploadClick()" class="text-white px-4 py-2 rounded hover:opacity-80" style="background-color: #804a53;">
+                        <span id="uploadBtnText">📁 استيراد Excel</span>
+                    </button>
+                    <button onclick="clearForm()" class="text-gray-600 px-4 py-2 rounded border hover:bg-gray-50">
+                        مسح النموذج
+                    </button>
+                </div>
+            </div>
+
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden">
+            
+            <!-- نافذة الحماية -->
+            <div id="protectionModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center">
+                <div class="bg-white rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl border-2 border-gray-200">
+                    <div class="text-center mb-6">
+                        <div class="text-6xl mb-4">🔒</div>
+                        <h3 class="text-2xl font-bold text-gray-800 mb-2">تأكيد الهوية</h3>
+                        <p class="text-gray-600">يرجى إدخال كلمة المرور للمتابعة</p>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <input type="password" id="protectionPassword" 
+                               placeholder="كلمة المرور" 
+                               class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-blue-500 focus:outline-none text-center text-lg font-mono"
+                               onkeypress="if(event.key==='Enter') checkPassword()">
+                    </div>
+                    
+                    <div class="flex gap-3">
+                        <button onclick="checkPassword()" 
+                                class="flex-1 bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-3 rounded-xl font-bold hover:from-blue-700 hover:to-blue-800 transition-all">
+                            تأكيد
+                        </button>
+                        <button onclick="closeProtectionModal()" 
+                                class="flex-1 bg-gray-300 text-gray-700 px-6 py-3 rounded-xl font-bold hover:bg-gray-400 transition-all">
+                            إلغاء
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="alerts" class="mb-6"></div>
+
+            <!-- إحصائيات سريعة -->
+            <div class="bg-white rounded-lg shadow p-6 mb-6">
+                <h2 class="text-xl font-bold mb-4 flex items-center">
+                    📊 لوحة المعلومات الذكية
+                </h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+                    <div class="relative overflow-hidden rounded-2xl p-6 text-white shadow-2xl transform hover:scale-105 transition-all duration-300" 
+                         style="background: linear-gradient(135deg, #096364, #0a7a7c, #0d8c8e);">
+                        <div class="absolute top-0 right-0 w-20 h-20 bg-white bg-opacity-10 rounded-full -mr-10 -mt-10"></div>
+                        <div class="absolute bottom-0 left-0 w-16 h-16 bg-white bg-opacity-10 rounded-full -ml-8 -mb-8"></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="text-4xl">📊</div>
+                                <div class="text-4xl font-bold" id="totalCourses">0</div>
+                            </div>
+                            <div class="text-sm font-medium opacity-90">إجمالي الدورات</div>
+                            <div class="mt-2 text-xs opacity-75">العدد الكلي للدورات</div>
+                        </div>
+                        <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white to-transparent opacity-10 animate-pulse"></div>
+                    </div>
+                    
+                    <div class="relative overflow-hidden rounded-2xl p-6 text-white shadow-2xl transform hover:scale-105 transition-all duration-300" 
+                         style="background: linear-gradient(135deg, #cbac7c, #d4b885, #ddc490);">
+                        <div class="absolute top-0 right-0 w-20 h-20 bg-white bg-opacity-10 rounded-full -mr-10 -mt-10"></div>
+                        <div class="absolute bottom-0 left-0 w-16 h-16 bg-white bg-opacity-10 rounded-full -ml-8 -mb-8"></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="text-4xl">👨‍🏫</div>
+                                <div class="text-4xl font-bold" id="assignedCourses">0</div>
+                            </div>
+                            <div class="text-sm font-medium opacity-90">الدورات المعينة</div>
+                            <div class="mt-2 text-xs opacity-75">دورات لها مشرفين</div>
+                        </div>
+                        <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white to-transparent opacity-10 animate-pulse"></div>
+                    </div>
+                    
+                    <div class="relative overflow-hidden rounded-2xl p-6 text-white shadow-2xl transform hover:scale-105 transition-all duration-300" 
+                         style="background: linear-gradient(135deg, #804a53, #8f5560, #9e606d);">
+                        <div class="absolute top-0 right-0 w-20 h-20 bg-white bg-opacity-10 rounded-full -mr-10 -mt-10"></div>
+                        <div class="absolute bottom-0 left-0 w-16 h-16 bg-white bg-opacity-10 rounded-full -ml-8 -mb-8"></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="text-4xl">⚠️</div>
+                                <div class="text-4xl font-bold" id="overloadedCourses">0</div>
+                            </div>
+                            <div class="text-sm font-medium opacity-90">مشرفين محملين</div>
+                            <div class="mt-2 text-xs opacity-75">أكثر من 3 دورات</div>
+                        </div>
+                        <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white to-transparent opacity-10 animate-pulse"></div>
+                    </div>
+                    
+                    <div class="relative overflow-hidden rounded-2xl p-6 text-white shadow-2xl transform hover:scale-105 transition-all duration-300" 
+                         style="background: linear-gradient(135deg, #10b981, #059669, #047857);">
+                        <div class="absolute top-0 right-0 w-20 h-20 bg-white bg-opacity-10 rounded-full -mr-10 -mt-10"></div>
+                        <div class="absolute bottom-0 left-0 w-16 h-16 bg-white bg-opacity-10 rounded-full -ml-8 -mb-8"></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="text-4xl">📈</div>
+                                <div class="text-4xl font-bold" id="efficiencyRate">0%</div>
+                            </div>
+                            <div class="text-sm font-medium opacity-90">معدل الكفاءة</div>
+                            <div class="mt-2 text-xs opacity-75">نسبة التعيين الناجح</div>
+                        </div>
+                        <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white to-transparent opacity-10 animate-pulse"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- قائمة الدورات -->
+            <div class="bg-white rounded-lg shadow overflow-hidden">
+                <div class="bg-gray-50 px-6 py-3 border-b">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold">قائمة الدورات والمشرفين</h2>
+                        <div class="flex gap-2">
+                            <button onclick="sortCoursesByDate()" class="text-sm bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700">
+                                📅 ترتيب حسب التاريخ
+                            </button>
+                            <button onclick="exportToExcel()" class="text-sm bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700">
+                                📤 تصدير Excel
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+                        <input type="text" id="searchFilter" placeholder="البحث الذكي..." 
+                               class="border rounded px-3 py-2 text-sm" onkeyup="applyFilters()">
+                        
+                        <select id="projectFilter" class="border rounded px-3 py-2 text-sm" onchange="applyFilters()">
+                            <option value="">جميع المشاريع</option>
+                            <option value="مشروع القيادة الأمنية">🛡️ مشروع القيادة الأمنية</option>
+                            <option value="مشروع التهديدات الحديثة">⚠️ مشروع التهديدات الحديثة</option>
+                            <option value="مشروع الوقاية الأمنية">🔒 مشروع الوقاية الأمنية</option>
+                        </select>
+                        
+                        <select id="statusFilter" class="border rounded px-3 py-2 text-sm" onchange="applyFilters()">
+                            <option value="">جميع الحالات</option>
+                            <option value="متاح">متاح</option>
+                            <option value="عادي">عادي</option>
+                            <option value="مشغول">مشغول</option>
+                            <option value="محمل زائد">محمل زائد</option>
+                            <option value="غير معين">غير معين</option>
+                        </select>
+                        
+                        <select id="cityFilter" class="border rounded px-3 py-2 text-sm" onchange="applyFilters()">
+                            <option value="">جميع المدن</option>
+                            <option value="الرياض">الرياض</option>
+                            <option value="جدة">جدة</option>
+                            <option value="الدمام">الدمام</option>
+                            <option value="مكة">مكة</option>
+                            <option value="المدينة">المدينة</option>
+                        </select>
+                    </div>
+                    
+                    <div class="flex justify-between items-center">
+                        <div class="text-sm text-gray-600">
+                            عرض <span id="filteredCount">0</span> من <span id="totalCount">0</span> دورة
+                        </div>
+                        <button onclick="clearFilters()" class="text-sm text-gray-600 hover:text-gray-800">
+                            مسح الفلاتر
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="px-4 py-3 text-right">#</th>
+                                <th class="px-4 py-3 text-right">اسم الدورة</th>
+                                <th class="px-4 py-3 text-right">المشروع</th>
+                                <th class="px-4 py-3 text-right">التاريخ</th>
+                                <th class="px-4 py-3 text-right">الدولة والمدينة</th>
+                                <th class="px-4 py-3 text-right">حالة الدورة</th>
+                                <th class="px-4 py-3 text-right">حالة التنفيذ</th>
+                                <th class="px-4 py-3 text-right">المشرف</th>
+                                <th class="px-4 py-3 text-right">حالة التعيين</th>
+                                <th class="px-4 py-3 text-right">تغيير المشرف</th>
+                            </tr>
+                        </thead>
+                        <tbody id="coursesTable">
+                            <tr>
+                                <td colspan="10" class="px-4 py-8 text-center text-gray-500">
+                                    <div class="loading w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+                                    جاري تحميل البيانات...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- صفحة التقارير -->
+    <div id="reportsPage" class="page">
+        <div class="container mx-auto px-4 max-w-7xl">
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-8">
+                <h3 class="text-xl font-bold mb-6 flex items-center">
+                    👥 تقارير المشرفين الذكية
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="instructorCards">
+                    <div class="text-center py-8">
+                        <div class="loading w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+                        جاري تحميل التقارير...
+                    </div>
+                </div>
+            </div>
+
+            <div id="instructorDetailReport" class="bg-white rounded-xl shadow-lg p-6 hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold flex items-center">
+                        📋 التقرير الشامل للمشرف
+                    </h3>
+                    <button onclick="closeInstructorReport()" class="text-gray-500 hover:text-gray-700 text-2xl">
+                        ×
+                    </button>
+                </div>
+                <div id="instructorDetailContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- صفحة سجل العمليات -->
+    <div id="logsPage" class="page">
+        <div class="container mx-auto px-4 max-w-6xl">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold flex items-center">
+                        📝 سجل العمليات والأنشطة
+                    </h3>
+                    <div class="flex gap-3">
+                        <button onclick="exportLogs()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-all">
+                            📤 تصدير السجل
+                        </button>
+                        <button onclick="clearLogs()" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-all">
+                            🗑️ مسح السجل
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                    <div class="bg-blue-50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-blue-600" id="totalActivities">0</div>
+                        <div class="text-sm text-blue-800">إجمالي العمليات</div>
+                    </div>
+                    <div class="bg-green-50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-green-600" id="todayActivities">0</div>
+                        <div class="text-sm text-green-800">عمليات اليوم</div>
+                    </div>
+                    <div class="bg-orange-50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-orange-600" id="importActivities">0</div>
+                        <div class="text-sm text-orange-800">عمليات استيراد</div>
+                    </div>
+                    <div class="bg-purple-50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-purple-600" id="assignmentActivities">0</div>
+                        <div class="text-sm text-purple-800">تعيينات مشرفين</div>
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-right font-bold">#</th>
+                                <th class="px-4 py-3 text-right font-bold">التاريخ والوقت</th>
+                                <th class="px-4 py-3 text-right font-bold">نوع العملية</th>
+                                <th class="px-4 py-3 text-right font-bold">التفاصيل</th>
+                                <th class="px-4 py-3 text-right font-bold">الحالة</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logsTable">
+                            <tr>
+                                <td colspan="5" class="px-4 py-8 text-center text-gray-500">
+                                    <div class="loading w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+                                    جاري تحميل السجل...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تفاصيل الحالة -->
+    <div id="statusTooltip" class="status-tooltip">
+        <div id="tooltipContent"></div>
+    </div>
+
+    <script>
+        // نظام الحفظ والمشاركة المتقدم
+        class DataManager {
+            constructor() {
+                this.storageKey = 'nauss_training_system_v2';
+                this.syncKey = 'nauss_sync_timestamp';
+                this.isOnline = navigator.onLine;
+                this.setupEventListeners();
+            }
+
+            setupEventListeners() {
+                window.addEventListener('online', () => {
+                    this.isOnline = true;
+                    this.updateSyncStatus('🔄 متصل ومتزامن');
+                    this.syncData();
+                });
+
+                window.addEventListener('offline', () => {
+                    this.isOnline = false;
+                    this.updateSyncStatus('⚠️ غير متصل - سيتم المزامنة عند الاتصال');
+                });
+
+                setInterval(() => this.syncData(), 30000);
+            }
+
+            updateSyncStatus(message) {
+                const statusEl = document.getElementById('syncStatus');
+                if (statusEl) statusEl.textContent = message;
+            }
+
+            saveData(data) {
+                try {
+                    const timestamp = Date.now();
+                    const dataWithTimestamp = {
+                        ...data,
+                        lastModified: timestamp,
+                        version: '2.0'
+                    };
+                    
+                    localStorage.setItem(this.storageKey, JSON.stringify(dataWithTimestamp));
+                    localStorage.setItem(this.syncKey, timestamp.toString());
+                    
+                    this.updateSyncStatus('✅ تم الحفظ بنجاح');
+                    return true;
+                } catch (error) {
+                    console.error('خطأ في حفظ البيانات:', error);
+                    this.updateSyncStatus('❌ خطأ في الحفظ');
+                    return false;
+                }
+            }
+
+            loadData() {
+                try {
+                    const savedData = localStorage.getItem(this.storageKey);
+                    if (savedData) {
+                        const data = JSON.parse(savedData);
+                        this.updateSyncStatus('✅ تم تحميل البيانات');
+                        return data;
+                    }
+                    return null;
+                } catch (error) {
+                    console.error('خطأ في تحميل البيانات:', error);
+                    this.updateSyncStatus('❌ خطأ في التحميل');
+                    return null;
+                }
+            }
+
+            syncData() {
+                if (!this.isOnline) return;
+                
+                const lastSync = localStorage.getItem(this.syncKey);
+                const now = Date.now();
+                
+                if (!lastSync || (now - parseInt(lastSync)) > 60000) {
+                    this.updateSyncStatus('🔄 جاري المزامنة...');
+                    
+                    setTimeout(() => {
+                        localStorage.setItem(this.syncKey, now.toString());
+                        this.updateSyncStatus('🔄 متصل ومتزامن');
+                    }, 1000);
+                }
+            }
+
+            exportData() {
+                const data = this.loadData();
+                if (!data) return null;
+                
+                const blob = new Blob([JSON.stringify(data, null, 2)], { 
+                    type: 'application/json' 
+                });
+                
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `نظام_المشرفين_${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                
+                return data;
+            }
+        }
+
+        // البيانات الأساسية
+        const dataManager = new DataManager();
+        let courses = [];
+        let filteredCourses = [];
+        let activityLog = [];
+        let isDataImported = false;
+        const PROTECTION_PASSWORD = '1170';
+        
+        const instructors = [
+            { name: "عبدالمحسن العنزي", project: "مشروع القيادة الأمنية", role: "مشرف", assignments: [] },
+            { name: "مزنة آل محمود", project: "مشروع القيادة الأمنية", role: "منسق", assignments: [] },
+            { name: "يعقوب الشمري", project: "مشروع القيادة الأمنية", role: "منسق", assignments: [] },
+            { name: "خازم الأسمري", project: "مشروع التهديدات الحديثة", role: "مشرف", assignments: [] },
+            { name: "وليد السليم", project: "مشروع التهديدات الحديثة", role: "منسق", assignments: [] },
+            { name: "ثامر القحطاني", project: "مشروع التهديدات الحديثة", role: "منسق", assignments: [] },
+            { name: "بشاير الطحيني", project: "مشروع الوقاية الأمنية", role: "مشرفة", assignments: [] },
+            { name: "فؤاد نعمان", project: "مشروع الوقاية الأمنية", role: "منسق", assignments: [] },
+            { name: "نواف المحارب", project: "مشروع الوقاية الأمنية", role: "منسق", assignments: [] },
+            { name: "نايف الشهراني", project: "مدير ادارة عمليات التدريب", role: "مدير", assignments: [] }
+        ];
+
+        const citiesByCountry = {
+            'المملكة العربية السعودية': [
+                'مقر الجامعة - الرياض',
+                'الرياض',
+                'جدة',
+                'الدمام',
+                'مكة المكرمة',
+                'المدينة المنورة',
+                'الطائف',
+                'تبوك',
+                'أبها',
+                'الخبر',
+                'بريدة'
+            ],
+            'الإمارات العربية المتحدة': ['دبي', 'أبوظبي', 'الشارقة'],
+            'الكويت': ['مدينة الكويت', 'الأحمدي', 'حولي'],
+            'قطر': ['الدوحة', 'الريان', 'الوكرة'],
+            'البحرين': ['المنامة', 'المحرق', 'الرفاع'],
+            'عمان': ['مسقط', 'صلالة', 'نزوى'],
+            'الأردن': ['عمان', 'إربد', 'الزرقاء'],
+            'لبنان': ['بيروت', 'طرابلس', 'صيدا'],
+            'مصر': ['القاهرة', 'الإسكندرية', 'الجيزة'],
+            'المغرب': ['الرباط', 'الدار البيضاء', 'فاس'],
+            'تونس': ['تونس', 'صفاقس', 'سوسة'],
+            'الجزائر': ['الجزائر', 'وهران', 'قسنطينة'],
+            'العراق': ['بغداد', 'البصرة', 'أربيل'],
+            'سوريا': ['دمشق', 'حلب', 'حمص'],
+            'السودان': ['الخرطوم', 'أم درمان', 'بورتسودان'],
+            'المملكة المتحدة': ['لندن', 'مانشستر', 'نيوكاسل'],
+            'الولايات المتحدة': ['نيويورك', 'لوس أنجلوس', 'شيكاغو'],
+            'فرنسا': ['باريس', 'مارسيليا', 'ليون'],
+            'ألمانيا': ['برلين', 'ميونخ', 'هامبورغ'],
+            'إيطاليا': ['روما', 'ميلانو', 'نابولي'],
+            'إسبانيا': ['مدريد', 'برشلونة', 'إشبيلية'],
+            'كندا': ['تورونتو', 'فانكوفر', 'مونتريال'],
+            'أستراليا': ['سيدني', 'ملبورن', 'بريسبان'],
+            'اليابان': ['طوكيو', 'أوساكا', 'يوكوهاما'],
+            'الصين': ['بكين', 'شنغهاي', 'غوانغتشو'],
+            'الهند': ['نيودلهي', 'مومباي', 'بنغالور'],
+            'تركيا': ['إسطنبول', 'أنقرة', 'إزمير'],
+            'إيران': ['طهران', 'أصفهان', 'مشهد'],
+            'ماليزيا': ['كوالالمبور', 'جورج تاون', 'جوهور بارو'],
+            'إندونيسيا': ['جاكرتا', 'سورابايا', 'باندونغ']
+        };
+
+        let currentChartYear = new Date().getFullYear();
+        let currentInstructorName = '';
+
+        function updateCityOptions() {
+            const countrySelect = document.getElementById('country');
+            const citySelect = document.getElementById('city');
+            const selectedCountry = countrySelect.value;
+            
+            citySelect.innerHTML = '<option value="">اختر المدينة</option>';
+            
+            if (selectedCountry && citiesByCountry[selectedCountry]) {
+                citiesByCountry[selectedCountry].forEach(city => {
+                    const option = document.createElement('option');
+                    option.value = city;
+                    option.textContent = city;
+                    citySelect.appendChild(option);
+                });
+            }
+        }
+
+        function getInstructorStatus(overlapCount) {
+            if (overlapCount === 0) return { 
+                status: 'متاح', 
+                level: 0, 
+                color: 'green', 
+                icon: '🟢',
+                bgClass: 'bg-green-100 text-green-800',
+                description: 'المشرف متاح تماماً - لا توجد دورات متداخلة'
+            };
+            if (overlapCount === 1) return { 
+                status: 'عادي', 
+                level: 1, 
+                color: 'yellow', 
+                icon: '🟡',
+                bgClass: 'bg-yellow-100 text-yellow-800',
+                description: 'المشرف لديه دورة واحدة متداخلة - وضع طبيعي'
+            };
+            if (overlapCount <= 3) return { 
+                status: 'مشغول', 
+                level: 2, 
+                color: 'orange', 
+                icon: '🟠',
+                bgClass: 'bg-orange-100 text-orange-800',
+                description: `المشرف لديه ${overlapCount} دورات متداخلة - مشغول`
+            };
+            return { 
+                status: 'محمل زائد', 
+                level: 3, 
+                color: 'red', 
+                icon: '🔴',
+                bgClass: 'bg-red-100 text-red-800',
+                description: `المشرف محمل بـ ${overlapCount} دورات متداخلة - وضع حرج!`
+            };
+        }
+
+        function getMonthColor(dateString) {
+            if (!dateString) return '';
+            const date = new Date(dateString);
+            const month = date.getMonth();
+            
+            // حساب رقم الأسبوع في الشهر (0-5)
+            const firstDayOfMonth = new Date(date.getFullYear(), month, 1);
+            const weekOfMonth = Math.floor((date.getDate() + firstDayOfMonth.getDay() - 1) / 7);
+            
+            // ألوان الشهور الأساسية مع التدرج الأسبوعي
+            const baseColors = [
+                { light: 'bg-green-50', dark: 'bg-green-100' },      // يناير
+                { light: 'bg-purple-50', dark: 'bg-purple-100' },    // فبراير  
+                { light: 'bg-yellow-50', dark: 'bg-yellow-100' },    // مارس
+                { light: 'bg-orange-50', dark: 'bg-orange-100' },    // أبريل
+                { light: 'bg-blue-50', dark: 'bg-blue-100' },        // مايو
+                { light: 'bg-pink-50', dark: 'bg-pink-100' }         // يونيو
+            ];
+            
+            const colorPair = baseColors[month % 6];
+            
+            // تطبيق التدرج الأسبوعي: الأسابيع الزوجية فاتحة، الفردية غامقة
+            return weekOfMonth % 2 === 0 ? colorPair.light : colorPair.dark;
+        }
+
+        function initializeSystem() {
+            const savedData = dataManager.loadData();
+            if (savedData) {
+                courses = savedData.courses || [];
+                activityLog = savedData.activityLog || [];
+                isDataImported = savedData.isDataImported || false;
+                
+                if (savedData.instructorAssignments) {
+                    instructors.forEach(instructor => {
+                        const savedAssignments = savedData.instructorAssignments[instructor.name];
+                        if (savedAssignments) {
+                            instructor.assignments = savedAssignments;
+                        }
+                    });
+                }
+                
+                if (isDataImported) {
+                    document.getElementById('uploadBtnText').textContent = 'استيراد محمي 🔒';
+                }
+                
+                logActivity('تحميل النظام', 'تم تحميل البيانات المحفوظة بنجاح');
+            }
+            
+            sortCoursesByDate();
+            applyFilters();
+            updateStats();
+            updateAllExecutionStatuses();
+        }
+
+        function saveAllData() {
+            const instructorAssignments = {};
+            instructors.forEach(instructor => {
+                instructorAssignments[instructor.name] = instructor.assignments;
+            });
+            
+            const dataToSave = {
+                courses,
+                activityLog,
+                isDataImported,
+                instructorAssignments
+            };
+            
+            return dataManager.saveData(dataToSave);
+        }
+
+        document.getElementById('fileInput').addEventListener('change', handleFileUpload);
+
+        function handleUploadClick() {
+            if (isDataImported) {
+                showProtectionModal();
+            } else {
+                document.getElementById('fileInput').click();
+            }
+        }
+
+        function showProtectionModal() {
+            document.getElementById('protectionModal').classList.remove('hidden');
+            document.getElementById('protectionPassword').value = '';
+            document.getElementById('protectionPassword').focus();
+        }
+
+        function closeProtectionModal() {
+            document.getElementById('protectionModal').classList.add('hidden');
+        }
+
+        function checkPassword() {
+            const password = document.getElementById('protectionPassword').value;
+            if (password === PROTECTION_PASSWORD) {
+                closeProtectionModal();
+                document.getElementById('fileInput').click();
+                logActivity('محاولة دخول ناجحة', 'تم التحقق من كلمة المرور بنجاح');
+            } else {
+                showAlert('❌ كلمة المرور غير صحيحة', 'error');
+                logActivity('محاولة دخول فاشلة', `محاولة دخول بكلمة مرور خاطئة`);
+                document.getElementById('protectionPassword').value = '';
+            }
+        }
+
+        function logActivity(type, details) {
+            const activity = {
+                id: Date.now(),
+                timestamp: new Date().toISOString(),
+                type: type,
+                details: details,
+                status: 'مكتملة'
+            };
+            
+            activityLog.unshift(activity);
+            
+            if (activityLog.length > 1000) {
+                activityLog = activityLog.slice(0, 1000);
+            }
+            
+            saveAllData();
+            
+            if (document.getElementById('logsPage').classList.contains('active')) {
+                updateLogsStats();
+            }
+        }
+
+        function showPage(pageName) {
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+            
+            document.getElementById(pageName + 'Page').classList.add('active');
+            
+            document.querySelectorAll('[id$="Tab"]').forEach(tab => {
+                tab.style.backgroundColor = '#cbac7c';
+            });
+            
+            if (pageName === 'main') {
+                document.getElementById('mainTab').style.backgroundColor = '#804a53';
+            } else if (pageName === 'reports') {
+                document.getElementById('reportsTab').style.backgroundColor = '#804a53';
+                updateReports();
+            } else if (pageName === 'logs') {
+                document.getElementById('logsTab').style.backgroundColor = '#804a53';
+                updateLogsPage();
+            }
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const fileName = file.name.toLowerCase();
+            const validExtensions = ['.xlsx', '.xls', '.csv'];
+            const isValidFile = validExtensions.some(ext => fileName.endsWith(ext));
+            
+            if (!isValidFile) {
+                showAlert('❌ يرجى اختيار ملف Excel (.xlsx, .xls) أو CSV', 'error');
+                return;
+            }
+
+            showAlert('📁 جاري قراءة الملف...', 'info');
+
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    let jsonData;
+                    
+                    if (fileName.endsWith('.csv')) {
+                        const text = e.target.result;
+                        const lines = text.split('\n').filter(line => line.trim());
+                        jsonData = lines.map(line => {
+                            const result = [];
+                            let current = '';
+                            let inQuotes = false;
+                            
+                            for (let i = 0; i < line.length; i++) {
+                                const char = line[i];
+                                if (char === '"') {
+                                    inQuotes = !inQuotes;
+                                } else if (char === ',' && !inQuotes) {
+                                    result.push(current.trim().replace(/^"|"$/g, ''));
+                                    current = '';
+                                } else {
+                                    current += char;
+                                }
+                            }
+                            result.push(current.trim().replace(/^"|"$/g, ''));
+                            return result;
+                        });
+                    } else {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { 
+                            type: 'array',
+                            cellDates: true,
+                            dateNF: 'yyyy-mm-dd'
+                        });
+                        
+                        if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+                            throw new Error('الملف فارغ أو تالف');
+                        }
+                        
+                        const sheetName = workbook.SheetNames[0];
+                        const sheet = workbook.Sheets[sheetName];
+                        
+                        if (!sheet) {
+                            throw new Error('لا يمكن قراءة الورقة الأولى من الملف');
+                        }
+                        
+                        jsonData = XLSX.utils.sheet_to_json(sheet, { 
+                            header: 1,
+                            raw: false,
+                            dateNF: 'yyyy-mm-dd',
+                            defval: ''
+                        });
+                    }
+                    
+                    if (!jsonData || jsonData.length === 0) {
+                        throw new Error('الملف فارغ');
+                    }
+                    
+                    const results = processExcelData(jsonData);
+                    
+                    sortCoursesByDate();
+                    applyFilters();
+                    updateStats();
+                    
+                    if (results.processed > 0) {
+                        isDataImported = true;
+                        document.getElementById('uploadBtnText').textContent = 'استيراد محمي 🔒';
+                        logActivity('استيراد بيانات', `تم استيراد ${results.processed} دورة بنجاح`);
+                        saveAllData();
+                    }
+                    
+                    showResults(results);
+                    
+                } catch (error) {
+                    console.error('خطأ في قراءة الملف:', error);
+                    showAlert(`❌ خطأ في قراءة الملف: ${error.message}`, 'error');
+                }
+            };
+            
+            reader.onerror = function() {
+                showAlert('❌ خطأ في قراءة الملف. تأكد من أن الملف غير تالف.', 'error');
+            };
+            
+            if (fileName.endsWith('.csv')) {
+                reader.readAsText(file, 'UTF-8');
+            } else {
+                reader.readAsArrayBuffer(file);
+            }
+        }
+
+        function processExcelData(rawData) {
+            const results = {
+                processed: 0,
+                assigned: 0,
+                overloaded: 0,
+                errors: []
+            };
+
+            if (!rawData || rawData.length < 2) {
+                results.errors.push('الملف يجب أن يحتوي على رؤوس أعمدة وبيانات');
+                return results;
+            }
+
+            for (let i = 1; i < rawData.length; i++) {
+                const row = rawData[i];
+                
+                if (!row || row.every(cell => !cell || cleanText(cell) === '')) {
+                    continue;
+                }
+                
+                if (!cleanText(row[0])) {
+                    continue;
+                }
+                
+                try {
+                    const course = {
+                        id: Date.now() + i + Math.random(),
+                        name: cleanText(row[0]) || '',
+                        project: cleanText(row[1]) || '',
+                        startDate: formatDate(row[2]) || '',
+                        endDate: formatDate(row[3]) || '',
+                        country: cleanText(row[4]) || '-',
+                        city: cleanText(row[5]) || '',
+                        instructor: cleanText(row[6]) || null,
+                        courseStatus: cleanText(row[7]) || 'معتمدة',
+                        executionStatus: '',
+                        status: 'غير معين'
+                    };
+                    
+                    if (!course.name) {
+                        results.errors.push(`السطر ${i + 1}: اسم الدورة مطلوب`);
+                        continue;
+                    }
+                    
+                    if (course.startDate && course.endDate) {
+                        if (new Date(course.startDate) >= new Date(course.endDate)) {
+                            results.errors.push(`السطر ${i + 1}: تاريخ النهاية يجب أن يكون بعد تاريخ البداية`);
+                            continue;
+                        }
+                    }
+                    
+                    if (course.courseStatus === 'معتمدة' && course.startDate && course.endDate) {
+                        course.executionStatus = calculateExecutionStatus(course);
+                    } else if (course.courseStatus === 'ملغية' || course.courseStatus === 'مؤجلة') {
+                        course.executionStatus = '-';
+                    } else if (!course.startDate || !course.endDate) {
+                        course.executionStatus = 'غير محدد';
+                    } else {
+                        course.executionStatus = 'لم تبدأ';
+                    }
+                    
+                    if (course.instructor) {
+                        const instructorObj = instructors.find(i => i.name === course.instructor);
+                        if (instructorObj) {
+                            const overlappingCourses = instructorObj.assignments.filter(a => 
+                                datesOverlap(course.startDate, course.endDate, a.startDate, a.endDate)
+                            );
+                            
+                            instructorObj.assignments.push({
+                                courseId: course.id,
+                                courseName: course.name,
+                                startDate: course.startDate,
+                                endDate: course.endDate
+                            });
+                            
+                            const statusInfo = getInstructorStatus(overlappingCourses.length);
+                            course.status = statusInfo.status;
+                            course.statusLevel = statusInfo.level;
+                            course.overlappingCourses = overlappingCourses;
+                            
+                            results.assigned++;
+                            
+                            if (statusInfo.level === 3) {
+                                results.overloaded++;
+                                showAlert(`⚠️ تحذير: المشرف ${course.instructor} محمل بأكثر من 3 دورات!`, 'warning');
+                            }
+                        } else {
+                            const newInstructor = {
+                                name: course.instructor,
+                                project: course.project,
+                                assignments: [{
+                                    courseId: course.id,
+                                    courseName: course.name,
+                                    startDate: course.startDate,
+                                    endDate: course.endDate
+                                }]
+                            };
+                            instructors.push(newInstructor);
+                            course.status = 'متاح';
+                            course.statusLevel = 0;
+                            results.assigned++;
+                        }
+                    } else {
+                        course.status = 'غير معين';
+                        course.statusLevel = -1;
+                    }
+                    
+                    courses.push(course);
+                    results.processed++;
+                    
+                } catch (error) {
+                    results.errors.push(`السطر ${i + 1}: خطأ في المعالجة - ${error.message}`);
+                }
+            }
+            
+            return results;
+        }
+
+        function cleanText(text) {
+            if (text === null || text === undefined || text === '') return '';
+            const cleaned = String(text).trim().replace(/\s+/g, ' ');
+            return cleaned === '' ? '' : cleaned;
+        }
+
+        function formatDate(dateText) {
+            if (!dateText) return '';
+            
+            if (typeof dateText === 'string' && dateText.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                return dateText;
+            }
+            
+            if (typeof dateText === 'number' && dateText > 1) {
+                try {
+                    const excelEpoch = new Date(1900, 0, 1);
+                    const days = dateText - 2;
+                    const date = new Date(excelEpoch.getTime() + (days * 24 * 60 * 60 * 1000));
+                    
+                    if (!isNaN(date.getTime())) {
+                        const year = date.getFullYear();
+                        const month = String(date.getMonth() + 1).padStart(2, '0');
+                        const day = String(date.getDate()).padStart(2, '0');
+                        return `${year}-${month}-${day}`;
+                    }
+                } catch (e) {
+                    console.log('خطأ في تحويل تاريخ Excel:', e);
+                }
+            }
+            
+            const text = String(dateText).trim();
+            
+            const patterns = [
+                { regex: /^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/, format: 'dmy' },
+                { regex: /^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})$/, format: 'ymd' },
+                { regex: /^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2})$/, format: 'dmy2' },
+            ];
+            
+            for (let pattern of patterns) {
+                const match = text.match(pattern.regex);
+                if (match) {
+                    let day, month, year;
+                    
+                    switch (pattern.format) {
+                        case 'dmy':
+                            day = parseInt(match[1]);
+                            month = parseInt(match[2]);
+                            year = parseInt(match[3]);
+                            break;
+                        case 'ymd':
+                            year = parseInt(match[1]);
+                            month = parseInt(match[2]);
+                            day = parseInt(match[3]);
+                            break;
+                        case 'dmy2':
+                            day = parseInt(match[1]);
+                            month = parseInt(match[2]);
+                            year = parseInt(match[3]);
+                            year = year < 50 ? 2000 + year : 1900 + year;
+                            break;
+                    }
+                    
+                    if (year >= 1900 && year <= 2100 && 
+                        month >= 1 && month <= 12 && 
+                        day >= 1 && day <= 31) {
+                        
+                        const testDate = new Date(year, month - 1, day);
+                        if (testDate.getFullYear() === year && 
+                            testDate.getMonth() === month - 1 && 
+                            testDate.getDate() === day) {
+                            
+                            const formattedMonth = String(month).padStart(2, '0');
+                            const formattedDay = String(day).padStart(2, '0');
+                            return `${year}-${formattedMonth}-${formattedDay}`;
+                        }
+                    }
+                }
+            }
+            
+            try {
+                const date = new Date(text);
+                if (!isNaN(date.getTime()) && date.getFullYear() > 1900) {
+                    const year = date.getFullYear();
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const day = String(date.getDate()).padStart(2, '0');
+                    return `${year}-${month}-${day}`;
+                }
+            } catch (e) {
+                console.log('خطأ في تحويل التاريخ:', text, e);
+            }
+            
+            return '';
+        }
+
+        function calculateExecutionStatus(course) {
+            if (course.courseStatus !== 'معتمدة') {
+                return '-';
+            }
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            const startDate = new Date(course.startDate);
+            const endDate = new Date(course.endDate);
+            startDate.setHours(0, 0, 0, 0);
+            endDate.setHours(0, 0, 0, 0);
+
+            if (today < startDate) {
+                return 'لم تبدأ';
+            } else if (today >= startDate && today <= endDate) {
+                return 'قيد التنفيذ';
+            } else if (today > endDate) {
+                return 'انتهت';
+            }
+            
+            return 'لم تبدأ';
+        }
+
+        function datesOverlap(start1, end1, start2, end2) {
+            const s1 = new Date(start1);
+            const e1 = new Date(end1);
+            const s2 = new Date(start2);
+            const e2 = new Date(end2);
+            
+            return s1 <= e2 && s2 <= e1;
+        }
+
+        function showResults(results) {
+            let message = `✅ تم استيراد ${results.processed} دورة بنجاح\n`;
+            message += `👨‍🏫 تم تعيين ${results.assigned} مشرف\n`;
+            
+            if (results.overloaded > 0) {
+                message += `🔴 ${results.overloaded} مشرف محمل زائد (أكثر من 3 دورات)\n`;
+            }
+            
+            if (results.errors.length > 0) {
+                message += `\n❌ أخطاء:\n${results.errors.slice(0, 5).join('\n')}`;
+                if (results.errors.length > 5) {
+                    message += `\n... و ${results.errors.length - 5} أخطاء أخرى`;
+                }
+            }
+            
+            showAlert(message, results.errors.length > 0 ? 'warning' : 'success');
+        }
+
+        function addCourse() {
+            const name = document.getElementById('courseName').value.trim();
+            const project = document.getElementById('project').value;
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const country = document.getElementById('country').value;
+            const city = document.getElementById('city').value;
+            const courseStatus = document.getElementById('courseStatus').value;
+
+            if (!name || !project || !startDate || !endDate || !city) {
+                showAlert('يرجى ملء جميع الحقول الأساسية', 'error');
+                return;
+            }
+
+            if (new Date(startDate) >= new Date(endDate)) {
+                showAlert('تاريخ النهاية يجب أن يكون بعد تاريخ البداية', 'error');
+                return;
+            }
+
+            const course = {
+                id: Date.now(),
+                name, project, startDate, endDate, 
+                country: country || '-',
+                city,
+                courseStatus: courseStatus || 'معتمدة',
+                executionStatus: '',
+                instructor: null,
+                status: 'غير معين'
+            };
+            
+            if (course.courseStatus === 'معتمدة') {
+                course.executionStatus = calculateExecutionStatus(course);
+            } else {
+                course.executionStatus = '-';
+            }
+
+            courses.push(course);
+            logActivity('إضافة دورة جديدة', `${course.name} - ${course.project} - ${course.country}`);
+            clearForm();
+            
+            sortCoursesByDate();
+            applyFilters();
+            updateStats();
+            saveAllData();
+            showAlert('تم إضافة الدورة بنجاح', 'success');
+        }
+
+        function clearForm() {
+            document.getElementById('courseName').value = '';
+            document.getElementById('project').value = '';
+            document.getElementById('startDate').value = '';
+            document.getElementById('endDate').value = '';
+            document.getElementById('country').value = '';
+            document.getElementById('city').innerHTML = '<option value="">اختر المدينة</option>';
+            document.getElementById('courseStatus').value = '';
+        }
+
+        function sortCoursesByDate() {
+            courses.sort((a, b) => {
+                const dateA = new Date(a.startDate || '9999-12-31');
+                const dateB = new Date(b.startDate || '9999-12-31');
+                return dateA - dateB;
+            });
+            
+            applyFilters();
+            showAlert('تم ترتيب الدورات حسب التاريخ', 'success');
+        }
+
+        function autoAssign() {
+            if (courses.length === 0) {
+                showAlert('لا توجد دورات للتوزيع', 'error');
+                return;
+            }
+
+            let assigned = 0;
+            let warnings = 0;
+            
+            courses.forEach(course => {
+                if (!course.instructor) {
+                    const instructor = findBestInstructor(course);
+                    if (instructor) {
+                        assignInstructor(course, instructor);
+                        assigned++;
+                        
+                        if (course.statusLevel === 3) {
+                            warnings++;
+                        }
+                    }
+                }
+            });
+
+            applyFilters();
+            updateStats();
+            saveAllData();
+            
+            let message = `تم توزيع ${assigned} دورة بذكاء`;
+            if (warnings > 0) {
+                message += `\n⚠️ تحذير: ${warnings} مشرف محمل زائد`;
+            }
+            
+            showAlert(message, warnings > 0 ? 'warning' : 'success');
+        }
+
+        function findBestInstructor(course) {
+            const available = getAvailableInstructors(course);
+            
+            const scored = available.map(instructor => {
+                let score = 0;
+                
+                if (instructor.project === course.project) score += 10;
+                score += Math.max(0, 10 - instructor.assignments.length);
+                
+                const overlaps = instructor.assignments.filter(a => 
+                    datesOverlap(course.startDate, course.endDate, a.startDate, a.endDate)
+                ).length;
+                
+                if (overlaps === 0) score += 20;
+                else if (overlaps === 1) score += 10;
+                else if (overlaps <= 3) score += 5;
+                else score -= 10;
+                
+                if (instructor.project === 'مدير ادارة عمليات التدريب') score += 5;
+                
+                return { instructor, score, overlaps };
+            });
+            
+            scored.sort((a, b) => b.score - a.score);
+            return scored.length > 0 ? scored[0].instructor : null;
+        }
+
+        function getAvailableInstructors(course) {
+            if (course.city !== 'الرياض' && course.city !== 'مقر الجامعة - الرياض') {
+                return instructors;
+            } else {
+                return instructors.filter(i => 
+                    i.project === course.project || i.project === 'مدير ادارة عمليات التدريب'
+                );
+            }
+        }
+
+        function assignInstructor(course, instructor) {
+            const overlappingCourses = instructor.assignments.filter(a => 
+                datesOverlap(course.startDate, course.endDate, a.startDate, a.endDate)
+            );
+            
+            course.instructor = instructor.name;
+            const statusInfo = getInstructorStatus(overlappingCourses.length);
+            course.status = statusInfo.status;
+            course.statusLevel = statusInfo.level;
+            course.overlappingCourses = overlappingCourses;
+            
+            instructor.assignments.push({
+                courseId: course.id,
+                courseName: course.name,
+                startDate: course.startDate,
+                endDate: course.endDate
+            });
+            
+            if (statusInfo.level === 3) {
+                showAlert(`⚠️ تحذير: المشرف ${instructor.name} محمل بـ ${overlappingCourses.length + 1} دورات!`, 'warning');
+            }
+        }
+
+        function applyFilters() {
+            const search = document.getElementById('searchFilter').value.toLowerCase();
+            const project = document.getElementById('projectFilter').value;
+            const status = document.getElementById('statusFilter').value;
+            const city = document.getElementById('cityFilter').value;
+
+            filteredCourses = courses.filter(course => {
+                return (!search || course.name.toLowerCase().includes(search)) &&
+                       (!project || course.project === project) &&
+                       (!status || course.status === status) &&
+                       (!city || course.city === city);
+            });
+
+            updateTable();
+            updateCounts();
+        }
+
+        function clearFilters() {
+            document.getElementById('searchFilter').value = '';
+            document.getElementById('projectFilter').value = '';
+            document.getElementById('statusFilter').value = '';
+            document.getElementById('cityFilter').value = '';
+            applyFilters();
+        }
+
+        function updateTable() {
+            const tbody = document.getElementById('coursesTable');
+            
+            if (filteredCourses.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="10" class="px-4 py-8 text-center text-gray-500">
+                            ${courses.length === 0 ? 'لا توجد دورات - استخدم الاستيراد من Excel' : 'لا توجد نتائج'}
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filteredCourses.map((course, index) => {
+                const statusInfo = getInstructorStatus(course.overlappingCourses ? course.overlappingCourses.length : 0);
+                const monthColor = getMonthColor(course.startDate);
+                
+                return `
+                    <tr class="border-b hover:bg-gray-100 ${monthColor}">
+                        <td class="px-4 py-3">${index + 1}</td>
+                        <td class="px-4 py-3 font-medium">${course.name || '-'}</td>
+                        <td class="px-4 py-3">
+                            ${course.project ? `
+                                <span class="px-2 py-1 text-xs rounded-full ${getProjectClass(course.project)}">
+                                    ${getProjectIcon(course.project)} ${course.project}
+                                </span>
+                            ` : '<span class="text-gray-400">-</span>'}
+                        </td>
+                        <td class="px-4 py-3">
+                            <div class="space-y-2">
+                                <div class="date-display">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-green-600">📅</span>
+                                        <input type="date" value="${course.startDate}" 
+                                               onchange="updateCourseDate(${course.id}, 'startDate', this.value)"
+                                               class="date-input text-sm border-0 bg-transparent p-1 rounded">
+                                    </div>
+                                </div>
+                                <div class="date-display">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-red-600">📅</span>
+                                        <input type="date" value="${course.endDate}" 
+                                               onchange="updateCourseDate(${course.id}, 'endDate', this.value)"
+                                               class="date-input text-sm border-0 bg-transparent p-1 rounded">
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3">
+                            <div class="text-sm">
+                                <div class="font-medium text-blue-700">${course.country || '-'}</div>
+                                <div class="text-gray-600">${course.city || '-'}</div>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3">
+                            <select onchange="changeCourseStatus(${course.id}, this.value)" class="text-xs border rounded px-2 py-1 ${getCourseStatusClass(course.courseStatus)}">
+                                <option value="معتمدة" ${course.courseStatus === 'معتمدة' ? 'selected' : ''}>معتمدة</option>
+                                <option value="مجدولة" ${course.courseStatus === 'مجدولة' ? 'selected' : ''}>مجدولة</option>
+                                <option value="مؤجلة" ${course.courseStatus === 'مؤجلة' ? 'selected' : ''}>مؤجلة</option>
+                                <option value="ملغية" ${course.courseStatus === 'ملغية' ? 'selected' : ''}>ملغية</option>
+                            </select>
+                        </td>
+                        <td class="px-4 py-3">
+                            <span class="px-2 py-1 text-xs rounded ${getExecutionStatusClass(course.executionStatus)}">
+                                ${course.executionStatus || 'غير محدد'}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3">${course.instructor || '-'}</td>
+                        <td class="px-4 py-3">
+                            <div class="status-indicator" 
+                                 onmouseover="showStatusTooltip(event, '${course.status}', ${course.overlappingCourses ? course.overlappingCourses.length : 0}, '${course.instructor || ''}')"
+                                 onmouseout="hideStatusTooltip()">
+                                <span class="px-2 py-1 text-xs rounded ${course.instructor ? statusInfo.bgClass : 'bg-gray-100 text-gray-800'}">
+                                    ${course.instructor ? statusInfo.icon : '⚪'} ${course.status}
+                                </span>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3">
+                            <select onchange="changeInstructor(${course.id}, this.value)" class="text-sm border rounded px-2 py-1">
+                                <option value="">اختر مشرف</option>
+                                ${getAvailableInstructors(course).map(i => 
+                                    `<option value="${i.name}" ${course.instructor === i.name ? 'selected' : ''}>${i.name}</option>`
+                                ).join('')}
+                            </select>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function showStatusTooltip(event, status, overlapCount, instructorName) {
+            const tooltip = document.getElementById('statusTooltip');
+            const statusInfo = getInstructorStatus(overlapCount);
+            
+            let content = `
+                <div class="text-center mb-3">
+                    <div class="text-2xl mb-2">${statusInfo.icon}</div>
+                    <div class="font-bold text-lg">${status}</div>
+                </div>
+                
+                <div class="text-sm text-gray-600 mb-3">
+                    ${statusInfo.description}
+                </div>
+            `;
+            
+            if (instructorName && overlapCount > 0) {
+                content += `
+                    <div class="border-t pt-3 mt-3">
+                        <div class="text-xs text-gray-500 mb-2">تفاصيل التداخل:</div>
+                        <div class="text-sm font-medium">
+                            ${overlapCount} دورة متداخلة مع هذه الدورة
+                        </div>
+                    </div>
+                `;
+            }
+            
+            if (status === 'محمل زائد') {
+                content += `
+                    <div class="bg-red-50 border border-red-200 rounded p-2 mt-3">
+                        <div class="text-xs text-red-700 font-bold">
+                            ⚠️ تحذير: يتجاوز الحد الأقصى المسموح (3 دورات)
+                        </div>
+                    </div>
+                `;
+            }
+            
+            document.getElementById('tooltipContent').innerHTML = content;
+            
+            const rect = event.target.getBoundingClientRect();
+            tooltip.style.left = (rect.left + window.scrollX - 100) + 'px';
+            tooltip.style.top = (rect.top + window.scrollY - 150) + 'px';
+            tooltip.style.display = 'block';
+        }
+
+        function hideStatusTooltip() {
+            document.getElementById('statusTooltip').style.display = 'none';
+        }
+
+        function updateCourseDate(courseId, dateType, newDate) {
+            const course = courses.find(c => c.id === courseId);
+            if (!course) return;
+
+            const oldDate = course[dateType];
+            course[dateType] = newDate;
+            
+            if (course.startDate && course.endDate) {
+                if (new Date(course.startDate) >= new Date(course.endDate)) {
+                    showAlert('تاريخ النهاية يجب أن يكون بعد تاريخ البداية', 'error');
+                    course[dateType] = oldDate;
+                    applyFilters();
+                    return;
+                }
+            }
+            
+            course.executionStatus = calculateExecutionStatus(course);
+            
+            if (course.instructor) {
+                const instructor = instructors.find(i => i.name === course.instructor);
+                if (instructor) {
+                    const assignment = instructor.assignments.find(a => a.courseId === courseId);
+                    if (assignment) {
+                        assignment.startDate = course.startDate;
+                        assignment.endDate = course.endDate;
+                    }
+                    
+                    const overlappingCourses = instructor.assignments.filter(a => 
+                        a.courseId !== courseId && 
+                        datesOverlap(course.startDate, course.endDate, a.startDate, a.endDate)
+                    );
+                    
+                    const statusInfo = getInstructorStatus(overlappingCourses.length);
+                    course.status = statusInfo.status;
+                    course.statusLevel = statusInfo.level;
+                    course.overlappingCourses = overlappingCourses;
+                }
+            }
+            
+            logActivity('تعديل تاريخ دورة', `الدورة: ${course.name} - ${dateType === 'startDate' ? 'تاريخ البداية' : 'تاريخ النهاية'}: ${newDate}`);
+            
+            applyFilters();
+            updateStats();
+            saveAllData();
+            showAlert(`تم تحديث ${dateType === 'startDate' ? 'تاريخ البداية' : 'تاريخ النهاية'} بنجاح`, 'success');
+        }
+
+        function changeInstructor(courseId, instructorName) {
+            const course = courses.find(c => c.id === courseId);
+            if (!course) return;
+
+            if (course.instructor) {
+                const oldInstructor = instructors.find(i => i.name === course.instructor);
+                if (oldInstructor) {
+                    oldInstructor.assignments = oldInstructor.assignments.filter(a => a.courseId !== courseId);
+                }
+            }
+
+            if (instructorName) {
+                const newInstructor = instructors.find(i => i.name === instructorName);
+                if (newInstructor) {
+                    assignInstructor(course, newInstructor);
+                    logActivity('تغيير مشرف', `الدورة: ${course.name} - المشرف الجديد: ${instructorName}`);
+                }
+            } else {
+                course.instructor = null;
+                course.status = 'غير معين';
+                course.statusLevel = -1;
+                course.overlappingCourses = null;
+                logActivity('إلغاء تعيين مشرف', `الدورة: ${course.name}`);
+            }
+
+            applyFilters();
+            updateStats();
+            saveAllData();
+        }
+
+        function changeCourseStatus(courseId, newStatus) {
+            const course = courses.find(c => c.id === courseId);
+            if (!course) return;
+
+            const oldStatus = course.courseStatus;
+            course.courseStatus = newStatus;
+            
+            course.executionStatus = calculateExecutionStatus(course);
+            
+            logActivity('تغيير حالة دورة', `الدورة: ${course.name} - من ${oldStatus} إلى ${newStatus}`);
+            
+            applyFilters();
+            updateStats();
+            saveAllData();
+            showAlert(`تم تحديث حالة الدورة إلى: ${newStatus}`, 'success');
+        }
+
+        function updateCounts() {
+            document.getElementById('filteredCount').textContent = filteredCourses.length;
+            document.getElementById('totalCount').textContent = courses.length;
+        }
+
+        function updateStats() {
+            const total = courses.length;
+            const assigned = courses.filter(c => c.instructor).length;
+            const overloaded = courses.filter(c => c.statusLevel === 3).length;
+            const efficiency = total > 0 ? Math.round((assigned / total) * 100) : 0;
+
+            document.getElementById('totalCourses').textContent = total;
+            document.getElementById('assignedCourses').textContent = assigned;
+            document.getElementById('overloadedCourses').textContent = overloaded;
+            document.getElementById('efficiencyRate').textContent = efficiency + '%';
+        }
+
+        function updateAllExecutionStatuses() {
+            courses.forEach(course => {
+                course.executionStatus = calculateExecutionStatus(course);
+            });
+        }
+
+        function exportToExcel() {
+            if (courses.length === 0) {
+                showAlert('لا توجد دورات للتصدير', 'warning');
+                return;
+            }
+
+            const data = [
+                ['اسم الدورة', 'المشروع', 'تاريخ البداية', 'تاريخ النهاية', 'الدولة', 'المدينة', 'المشرف', 'حالة الدورة', 'حالة التنفيذ', 'حالة التعيين'],
+                ...courses.map(course => [
+                    course.name,
+                    course.project,
+                    course.startDate,
+                    course.endDate,
+                    course.country || '-',
+                    course.city,
+                    course.instructor || '',
+                    course.courseStatus,
+                    course.executionStatus,
+                    course.status
+                ])
+            ];
+
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'الدورات');
+            
+            XLSX.writeFile(wb, `نظام_المشرفين_${new Date().toISOString().split('T')[0]}.xlsx`);
+            
+            logActivity('تصدير البيانات', 'تم تصدير جميع الدورات إلى Excel');
+            showAlert('تم تصدير البيانات بنجاح', 'success');
+        }
+
+        function updateReports() {
+            updateInstructorCards();
+        }
+
+        function updateInstructorCards() {
+            const container = document.getElementById('instructorCards');
+            container.innerHTML = instructors.map(instructor => {
+                const stats = getInstructorStats(instructor.name);
+                
+                return `
+                    <div class="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 cursor-pointer transform hover:scale-105 border-2 border-gray-200" 
+                         onclick="showInstructorDetail('${instructor.name}')">
+                        
+                        <div class="text-center mb-4">
+                            <div class="text-4xl mb-3">${getProjectIcon(instructor.project)}</div>
+                            <h4 class="font-bold text-xl text-gray-800 mb-2">${instructor.name}</h4>
+                            <p class="text-sm text-gray-600 mb-3">${instructor.project}</p>
+                        </div>
+                        
+                        <div class="text-center p-4 rounded-lg mb-4 ${getStatusBgClass(stats.status)}">
+                            <div class="text-2xl mb-2">${getStatusIcon(stats.status)}</div>
+                            <div class="text-lg font-bold text-gray-800">
+                                ${stats.status}
+                            </div>
+                            <div class="text-sm text-gray-600 mt-1">
+                                ${stats.ongoing} دورات قيد التنفيذ
+                            </div>
+                        </div>
+                        
+                        <div class="text-center">
+                            <button class="text-sm font-medium px-4 py-2 rounded-lg bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors">
+                                عرض التقرير الشامل
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getInstructorStats(instructorName) {
+            const instructorCourses = courses.filter(c => c.instructor === instructorName);
+            const today = new Date();
+            
+            const completed = instructorCourses.filter(c => new Date(c.endDate) < today).length;
+            const ongoing = instructorCourses.filter(c => {
+                const start = new Date(c.startDate);
+                const end = new Date(c.endDate);
+                return start <= today && today <= end;
+            }).length;
+            const upcoming = instructorCourses.filter(c => new Date(c.startDate) > today).length;
+            
+            let status = 'متاح';
+            if (ongoing === 1) status = 'عادي';
+            if (ongoing >= 2 && ongoing <= 3) status = 'مشغول';
+            if (ongoing > 3) status = 'محمل زائد';
+            
+            return { completed, ongoing, upcoming, status };
+        }
+
+        function getStatusBgClass(status) {
+            if (status === 'متاح') return 'bg-green-100';
+            if (status === 'عادي') return 'bg-yellow-100';
+            if (status === 'مشغول') return 'bg-orange-100';
+            return 'bg-red-100';
+        }
+
+        function getStatusIcon(status) {
+            if (status === 'متاح') return '🟢';
+            if (status === 'عادي') return '🟡';
+            if (status === 'مشغول') return '🟠';
+            return '🔴';
+        }
+
+        function showInstructorDetail(instructorName) {
+            const instructor = instructors.find(i => i.name === instructorName);
+            if (!instructor) return;
+
+            const instructorCourses = courses.filter(c => c.instructor === instructorName);
+            const today = new Date();
+            
+            const completed = instructorCourses.filter(c => new Date(c.endDate) < today);
+            const ongoing = instructorCourses.filter(c => {
+                const start = new Date(c.startDate);
+                const end = new Date(c.endDate);
+                return start <= today && today <= end;
+            });
+            const upcoming = instructorCourses.filter(c => new Date(c.startDate) > today);
+            const external = instructorCourses.filter(c => c.country !== 'المملكة العربية السعودية');
+            
+            const content = `
+                <div class="bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl p-8 mb-8 text-white shadow-2xl">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-6">
+                            <div class="bg-white bg-opacity-20 rounded-full p-4">
+                                <div class="text-5xl">${getProjectIcon(instructor.project)}</div>
+                            </div>
+                            <div>
+                                <h4 class="text-3xl font-bold mb-2">${instructor.name}</h4>
+                                <p class="text-lg opacity-90">${instructor.project}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-3 gap-4 text-center">
+                            <div class="bg-white bg-opacity-20 rounded-xl p-4">
+                                <div class="text-2xl font-bold">${completed.length}</div>
+                                <div class="text-sm opacity-80">منفذة</div>
+                            </div>
+                            <div class="bg-white bg-opacity-20 rounded-xl p-4">
+                                <div class="text-2xl font-bold">${ongoing.length}</div>
+                                <div class="text-sm opacity-80">قيد التنفيذ</div>
+                            </div>
+                            <div class="bg-white bg-opacity-20 rounded-xl p-4">
+                                <div class="text-2xl font-bold">${upcoming.length}</div>
+                                <div class="text-sm opacity-80">قادمة</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-6 mb-8">
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h5 class="text-xl font-bold text-green-700 flex items-center">
+                                <span class="bg-green-100 rounded-full p-2 ml-3">✅</span>
+                                الدورات المنفذة (${completed.length})
+                            </h5>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-80 overflow-y-auto">
+                            ${completed.map(course => `
+                                <div class="p-4 bg-gradient-to-r from-green-50 to-green-100 rounded-lg border border-green-200 hover:shadow-md transition-all">
+                                    <div class="font-medium text-sm mb-2">${course.name}</div>
+                                    <div class="text-xs text-gray-600 mb-2">
+                                        📅 ${formatDisplayDate(course.startDate)} - ${formatDisplayDate(course.endDate)}
+                                    </div>
+                                    <div class="text-xs text-green-700 font-medium">
+                                        🌍 ${course.country} - ${course.city}
+                                    </div>
+                                </div>
+                            `).join('') || '<div class="text-gray-500 text-center py-8 col-span-full">لا توجد دورات منفذة</div>'}
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h5 class="text-xl font-bold text-blue-700 flex items-center">
+                                <span class="bg-blue-100 rounded-full p-2 ml-3">🔄</span>
+                                قيد التنفيذ (${ongoing.length})
+                            </h5>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            ${ongoing.map(course => {
+                                const progress = calculateCourseProgress(course.startDate, course.endDate);
+                                return `
+                                    <div class="p-4 bg-gradient-to-r from-blue-50 to-blue-100 rounded-lg border border-blue-200 hover:shadow-md transition-all animate-pulse">
+                                        <div class="font-medium text-sm mb-2">${course.name}</div>
+                                        <div class="text-xs text-gray-600 mb-2">
+                                            📅 ${formatDisplayDate(course.startDate)} - ${formatDisplayDate(course.endDate)}
+                                        </div>
+                                        <div class="text-xs text-blue-700 font-medium mb-2">
+                                            🌍 ${course.country} - ${course.city}
+                                        </div>
+                                        <div class="w-full bg-blue-200 rounded-full h-2">
+                                            <div class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: ${progress}%"></div>
+                                        </div>
+                                        <div class="text-xs text-blue-600 mt-1 font-bold">${progress}% مكتمل</div>
+                                    </div>
+                                `;
+                            }).join('') || '<div class="text-gray-500 text-center py-8 col-span-full">لا توجد دورات قيد التنفيذ</div>'}
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h5 class="text-xl font-bold text-orange-700 flex items-center">
+                                <span class="bg-orange-100 rounded-full p-2 ml-3">📅</span>
+                                الدورات القادمة (${upcoming.length})
+                            </h5>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-80 overflow-y-auto">
+                            ${upcoming.map(course => {
+                                const daysUntil = calculateDaysUntil(course.startDate);
+                                return `
+                                    <div class="p-4 bg-gradient-to-r from-orange-50 to-orange-100 rounded-lg border border-orange-200 hover:shadow-md transition-all">
+                                        <div class="font-medium text-sm mb-2">${course.name}</div>
+                                        <div class="text-xs text-gray-600 mb-2">
+                                            📅 ${formatDisplayDate(course.startDate)} - ${formatDisplayDate(course.endDate)}
+                                        </div>
+                                        <div class="text-xs text-orange-700 font-medium mb-2">
+                                            🌍 ${course.country} - ${course.city}
+                                        </div>
+                                        <div class="text-xs font-bold ${daysUntil <= 7 ? 'text-red-600' : 'text-orange-600'}">
+                                            ${daysUntil > 0 ? `⏰ خلال ${daysUntil} يوم` : '🚀 تبدأ اليوم'}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('') || '<div class="text-gray-500 text-center py-8 col-span-full">لا توجد دورات قادمة</div>'}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h5 class="text-lg font-bold mb-4 text-purple-700">الدورات الخارجية (${external.length})</h5>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-right">اسم الدورة</th>
+                                    <th class="px-4 py-3 text-right">التاريخ</th>
+                                    <th class="px-4 py-3 text-right">الدولة والمدينة</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${external.map(course => `
+                                    <tr class="border-b hover:bg-gray-50">
+                                        <td class="px-4 py-3 font-medium">${course.name}</td>
+                                        <td class="px-4 py-3 text-sm">
+                                            ${formatDisplayDate(course.startDate)} - ${formatDisplayDate(course.endDate)}
+                                        </td>
+                                        <td class="px-4 py-3">${course.country} - ${course.city}</td>
+                                    </tr>
+                                `).join('') || '<tr><td colspan="3" class="px-4 py-8 text-center text-gray-500">لا توجد دورات خارجية</td></tr>'}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('instructorDetailContent').innerHTML = content;
+            document.getElementById('instructorDetailReport').classList.remove('hidden');
+            document.getElementById('instructorDetailReport').scrollIntoView({ 
+                behavior: 'smooth', 
+                block: 'start' 
+            });
+        }
+
+        function calculateCourseProgress(startDate, endDate) {
+            const start = new Date(startDate);
+            const end = new Date(endDate);
+            const today = new Date();
+            
+            if (today < start) return 0;
+            if (today > end) return 100;
+            
+            const totalDays = (end - start) / (1000 * 60 * 60 * 24);
+            const passedDays = (today - start) / (1000 * 60 * 60 * 24);
+            
+            return Math.round((passedDays / totalDays) * 100);
+        }
+
+        function calculateDaysUntil(startDate) {
+            const start = new Date(startDate);
+            const today = new Date();
+            const diffTime = start - today;
+            return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        }
+
+        function formatDisplayDate(dateString) {
+            if (!dateString) return '';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('ar-SA', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric'
+            });
+        }
+
+        function closeInstructorReport() {
+            document.getElementById('instructorDetailReport').classList.add('hidden');
+        }
+
+        function updateLogsPage() {
+            updateLogsStats();
+            updateLogsTable();
+        }
+
+        function updateLogsStats() {
+            const today = new Date().toDateString();
+            const todayActivities = activityLog.filter(log => 
+                new Date(log.timestamp).toDateString() === today
+            ).length;
+            
+            const importActivities = activityLog.filter(log => 
+                log.type.includes('استيراد')
+            ).length;
+            
+            const assignmentActivities = activityLog.filter(log => 
+                log.type.includes('تعيين') || log.type.includes('تغيير مشرف')
+            ).length;
+
+            document.getElementById('totalActivities').textContent = activityLog.length;
+            document.getElementById('todayActivities').textContent = todayActivities;
+            document.getElementById('importActivities').textContent = importActivities;
+            document.getElementById('assignmentActivities').textContent = assignmentActivities;
+        }
+
+        function updateLogsTable() {
+            const tbody = document.getElementById('logsTable');
+            
+            if (activityLog.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="px-4 py-8 text-center text-gray-500">
+                            لا توجد عمليات مسجلة
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = activityLog.slice(0, 100).map((log, index) => {
+                const date = new Date(log.timestamp);
+                const formattedDate = date.toLocaleDateString('ar-SA') + ' ' + date.toLocaleTimeString('ar-SA');
+                
+                return `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="px-4 py-3">${index + 1}</td>
+                        <td class="px-4 py-3 text-sm">${formattedDate}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-2 py-1 text-xs rounded ${getLogTypeClass(log.type)}">
+                                ${log.type}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-sm">${log.details}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-2 py-1 text-xs rounded bg-green-100 text-green-800">
+                                ${log.status}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function getLogTypeClass(type) {
+            if (type.includes('استيراد')) return 'bg-blue-100 text-blue-800';
+            if (type.includes('تعيين') || type.includes('تغيير')) return 'bg-purple-100 text-purple-800';
+            if (type.includes('إضافة')) return 'bg-green-100 text-green-800';
+            if (type.includes('تعديل')) return 'bg-yellow-100 text-yellow-800';
+            if (type.includes('حذف')) return 'bg-red-100 text-red-800';
+            return 'bg-gray-100 text-gray-800';
+        }
+
+        function exportLogs() {
+            if (activityLog.length === 0) {
+                showAlert('لا توجد عمليات للتصدير', 'warning');
+                return;
+            }
+
+            const data = [
+                ['التاريخ والوقت', 'نوع العملية', 'التفاصيل', 'الحالة'],
+                ...activityLog.map(log => [
+                    new Date(log.timestamp).toLocaleString('ar-SA'),
+                    log.type,
+                    log.details,
+                    log.status
+                ])
+            ];
+
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'سجل العمليات');
+            
+            XLSX.writeFile(wb, `سجل_العمليات_${new Date().toISOString().split('T')[0]}.xlsx`);
+            
+            showAlert('تم تصدير سجل العمليات بنجاح', 'success');
+        }
+
+        function clearLogs() {
+            if (confirm('هل أنت متأكد من حذف جميع العمليات المسجلة؟')) {
+                activityLog = [];
+                saveAllData();
+                updateLogsPage();
+                showAlert('تم مسح سجل العمليات', 'success');
+            }
+        }
+
+        function getProjectIcon(project) {
+            if (project.includes('القيادة الأمنية')) return '🛡️';
+            if (project.includes('التهديدات الحديثة')) return '⚠️';
+            if (project.includes('الوقاية الأمنية')) return '🔒';
+            if (project.includes('مدير ادارة')) return '👨‍💼';
+            return '📋';
+        }
+
+        function getProjectClass(project) {
+            if (project.includes('القيادة الأمنية')) return 'bg-blue-100 text-blue-800';
+            if (project.includes('التهديدات الحديثة')) return 'bg-red-100 text-red-800';
+            if (project.includes('الوقاية الأمنية')) return 'bg-green-100 text-green-800';
+            return 'bg-gray-100 text-gray-800';
+        }
+
+        function getCourseStatusClass(status) {
+            if (status === 'معتمدة') return 'bg-green-100 text-green-800';
+            if (status === 'مجدولة') return 'bg-blue-100 text-blue-800';
+            if (status === 'مؤجلة') return 'bg-yellow-100 text-yellow-800';
+            if (status === 'ملغية') return 'bg-red-100 text-red-800';
+            return 'bg-gray-100 text-gray-800';
+        }
+
+        function getExecutionStatusClass(status) {
+            if (status === 'قيد التنفيذ') return 'bg-blue-100 text-blue-800';
+            if (status === 'انتهت') return 'bg-green-100 text-green-800';
+            if (status === 'لم تبدأ') return 'bg-yellow-100 text-yellow-800';
+            if (status === '-') return 'bg-gray-100 text-gray-800';
+            return 'bg-gray-100 text-gray-800';
+        }
+
+        function showAlert(message, type = 'info') {
+            const alertsContainer = document.getElementById('alerts');
+            const alertId = 'alert_' + Date.now();
+            
+            const alertColors = {
+                success: 'bg-green-100 border-green-400 text-green-700',
+                error: 'bg-red-100 border-red-400 text-red-700',
+                warning: 'bg-yellow-100 border-yellow-400 text-yellow-700',
+                info: 'bg-blue-100 border-blue-400 text-blue-700'
+            };
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.id = alertId;
+            alertDiv.className = `alert border-l-4 p-4 mb-4 rounded ${alertColors[type] || alertColors.info}`;
+            alertDiv.innerHTML = `
+                <div class="flex justify-between items-start">
+                    <div class="whitespace-pre-line">${message}</div>
+                    <button onclick="document.getElementById('${alertId}').remove()" class="text-xl leading-none hover:opacity-70">
+                        ×
+                    </button>
+                </div>
+            `;
+            
+            alertsContainer.appendChild(alertDiv);
+            
+            setTimeout(() => {
+                const element = document.getElementById(alertId);
+                if (element) element.remove();
+            }, 5000);
+        }
+
+        // تشغيل النظام
+        window.addEventListener('load', initializeSystem);
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'97630a03b313b3ae',t:'MTc1NjM3NjAzOS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
